@@ -49,8 +49,9 @@ _old_setting = sys.dont_write_bytecode
 sys.dont_write_bytecode = True
 try:
     import model as radium_model
+    import tokenizer as radium_tokenizer
     from dataset import get_device
-    from tokenizer import EOT, EOT_ID, UNK_ID, CharTokenizer
+    from tokenizer import EOT, EOT_ID, UNK_ID
 finally:
     sys.dont_write_bytecode = _old_setting
 
@@ -60,6 +61,12 @@ if not hasattr(radium_model, "GPT"):
         "that checkout is on an older branch. switch Radium to one that has the full model (PR 4 or later)"
     )
 GPT, Config = radium_model.GPT, radium_model.Config
+
+if not hasattr(radium_tokenizer, "from_spec"):
+    raise SystemExit(
+        f"{RADIUM_DIR / 'tokenizer.py'} is too old for this Amethyst\n"
+        "update Radium to a version with the BPE tokenizer (PR 7 or later)"
+    )
 
 
 # ---- 2. load a model ----
@@ -73,7 +80,7 @@ class LoadedModel:
     and then swaps the pointer, so nobody ever sees a new model with an old tokenizer."""
 
     model: torch.nn.Module
-    tok: object  # needs .encode(text), .decode(ids) and .vocab_size
+    tok: object  # needs .encode(text), .token_bytes(id) and .vocab_size
     device: str
     trained: bool  # False = demo mode, random weights
     step: int | None = None
@@ -90,11 +97,11 @@ class LoadedModel:
 
 
 def make_tokenizer(spec):
-    """checkpoint["tokenizer"] -> tokenizer object. a new type, like "bpe", gets added here."""
-    kind = spec.get("type")
-    if kind == "char":
-        return CharTokenizer(spec["chars"])
-    raise LoadError(f'this checkpoint uses a "{kind}" tokenizer, and Amethyst only knows "char"')
+    """checkpoint["tokenizer"] -> tokenizer object. Radium knows all of its own types."""
+    try:
+        return radium_tokenizer.from_spec(spec)
+    except ValueError as e:
+        raise LoadError(f"{e}. is Radium up to date?") from e
 
 
 def load_checkpoint(path):
@@ -152,7 +159,7 @@ def load_demo(tokenizer_path):
             "in the Radium folder, run: python download_data.py, then python prepare_data.py"
         )
     try:
-        tok = CharTokenizer.load(tokenizer_path)
+        tok = radium_tokenizer.load(tokenizer_path)
     except Exception as e:
         raise LoadError(f"can't read {tokenizer_path}: {_first_line(e)}") from e
     device = get_device()
