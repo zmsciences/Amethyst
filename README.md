@@ -45,6 +45,17 @@ python prepare_data.py
 
 when training saves a new checkpoint, press "Reload checkpoint". changes to Radium's python code need a restart.
 
+## in the terminal
+
+no browser needed:
+
+```sh
+python -m amethyst.talk                       # keeps asking for the start of a story
+python -m amethyst.talk "Once upon a time"    # writes one story and quits
+```
+
+ctrl+c stops a story. `--temperature`, `--top-k` and `--max-chars` are the same settings as on the page.
+
 ## keys
 
 | key              | does                                         |
@@ -75,6 +86,7 @@ browser (app.js)                 server.py                    generate.py
 - `amethyst/radium.py` finds Radium, imports its code and turns a checkpoint into a `LoadedModel`, basically a read-only struct with the model, its tokenizer and its stats
 - `amethyst/generate.py` is the loop: look at the last 256 ids (`ctx`), score every possible next one, pick one, append, repeat
 - `amethyst/server.py` streams that to the browser, one line of json per piece
+- `amethyst/talk.py` is the terminal version. it uses the same loop, without the server
 - `amethyst/static/` is the page. no framework, no build step
 
 stop has no endpoint. the browser closes the connection, the server notices between two steps and the loop simply isn't called again. reload builds a whole new `LoadedModel` and then swaps one pointer, so a broken file can never replace a working model.
