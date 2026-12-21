@@ -189,6 +189,7 @@ def test_failed_reload_keeps_the_old_model(tmp_path):
     path.write_bytes(b"not a checkpoint")
     response = client.post("/api/reload")
     assert response.status_code == 409 and "can't read" in response.json()["error"]
+    assert "weights_only" not in response.json()["error"]  # torch suggests turning it off. never
     path.unlink()  # a deleted file must not swap a trained model for a random one
     assert client.post("/api/reload").status_code == 409
 

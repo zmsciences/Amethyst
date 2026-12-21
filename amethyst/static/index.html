@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- the browser may only load files from this server: no inline scripts, nothing from the internet -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'">
+  <title>Amethyst</title>
+  <link rel="icon" href="/static/icon.svg">
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <header>
+    <h1>Amethyst</h1>
+    <p id="status">Checking which model is loaded.</p>
+    <button id="reload" class="quiet">Reload checkpoint</button>
+    <p id="untrained" hidden>Untrained, output is random. It becomes a story once Radium has a trained checkpoint.</p>
+  </header>
+
+  <main id="page">
+    <!-- crystals grow here, next to the lines Radium wrote. app.js draws them -->
+    <svg id="crystals" aria-hidden="true"></svg>
+
+    <!-- your words and Radium's words are one paragraph, so its first letter lands right after
+         your last one. a textarea can't hold two colors, so the paragraph is what you see, and
+         an invisible textarea lies exactly on top of your part and takes the typing -->
+    <div id="sheet">
+      <p id="story"><span id="yours" aria-hidden="true"></span><span id="written"></span></p>
+      <textarea id="prompt" rows="1" autofocus spellcheck="false" aria-label="The start of your story"
+                placeholder="Type the start of a story, and Radium keeps writing it."></textarea>
+    </div>
+  </main>
+
+  <footer>
+    <p id="message" role="status"></p>
+    <div id="actions">
+      <button id="write" title="Ctrl+Enter">Write</button>
+      <button id="continue" title="Ctrl+Shift+Enter" disabled>Continue</button>
+      <button id="copy" class="quiet" disabled>Copy</button>
+      <button id="clear" class="quiet" disabled>Clear</button>
+      <button id="settings-toggle" class="quiet" aria-expanded="false" aria-controls="settings">Settings</button>
+    </div>
+
+    <div id="settings" hidden>
+      <div class="setting">
+        <label for="temperature">Temperature</label>
+        <output for="temperature"></output>
+        <input id="temperature" type="range" min="0.1" max="2" step="0.05" value="0.8" aria-describedby="about-temperature">
+        <p id="about-temperature">How daring it is. Low plays it safe and repeats itself, high gets weird.</p>
+      </div>
+      <div class="setting">
+        <label for="top-k">Top k</label>
+        <output for="top-k"></output>
+        <input id="top-k" type="range" min="1" max="85" step="1" value="40" aria-describedby="about-top-k">
+        <p id="about-top-k">How many of its best guesses it picks from. At 1 it always takes the best one.</p>
+      </div>
+      <div class="setting">
+        <label for="max-chars">Max new characters</label>
+        <output for="max-chars"></output>
+        <input id="max-chars" type="range" min="50" max="5000" step="50" value="500" aria-describedby="about-max-chars">
+        <p id="about-max-chars">Where it stops if the story isn't over by then. Continue gets you more.</p>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

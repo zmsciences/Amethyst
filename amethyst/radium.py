@@ -104,7 +104,10 @@ def load_checkpoint(path):
     try:
         ckpt = torch.load(path, map_location="cpu", weights_only=True)
     except Exception as e:
-        raise LoadError(f"can't read {path}: {_first_line(e)}") from e
+        # don't pass torch's own text on: it suggests weights_only=False, which is the unsafe way
+        raise LoadError(
+            f"can't read {path}: it's damaged, unfinished, or not a Radium checkpoint ({type(e).__name__})"
+        ) from e
 
     if not isinstance(ckpt, dict):
         raise LoadError(f"{path} is not a Radium checkpoint")

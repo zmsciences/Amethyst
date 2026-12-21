@@ -1,0 +1,171 @@
+/* the page is a cut geode: dark rock on the left, crystals growing out of it toward the text.
+   the crystals only grow next to what Radium wrote. */
+
+:root {
+  color-scheme: dark;    /* dark scrollbars and sliders */
+
+  --stone: #1d1033;      /* the rock on the left, and the bar at the bottom */
+  --ground: #2a1747;     /* the page */
+  --vein: #4a2d75;       /* lines and slider tracks */
+  --lilac: #f3ecff;      /* your words, and the interface */
+  --haze: #b9a5d6;       /* quieter interface text */
+  --amethyst: #c698ff;   /* Radium's words */
+  --citrine: #f5c65a;    /* warnings. citrine is what amethyst turns into when it gets too hot */
+
+  --rock: clamp(1rem, 9vw, 9rem);       /* width of the rock */
+  --crystals: clamp(2.75rem, 9vw, 7rem); /* room for the crystals */
+}
+
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+
+body {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(to right, var(--stone) var(--rock), var(--ground) var(--rock));
+  color: var(--lilac);
+  /* palatino under the names it has on mac, windows and linux */
+  font: 1rem/1.5 Palatino, "Palatino Linotype", "URW Palladio L", P052, "Book Antiqua", serif;
+  accent-color: var(--amethyst);
+}
+
+/* everything lines up on the left edge of the text */
+header, footer { padding-left: calc(var(--rock) + var(--crystals)); padding-right: 1.25rem; }
+
+/* ---- top ---- */
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 1.25rem;
+  padding-top: 1.5rem;
+}
+h1 { font-size: 1.5rem; font-weight: 400; }
+#status { color: var(--haze); font-size: 0.95rem; }
+#untrained { flex-basis: 100%; color: var(--citrine); }
+
+/* ---- the page ---- */
+
+main { flex: 1; position: relative; cursor: text; }
+
+#sheet {
+  position: relative;
+  margin: 2.5rem 1.25rem 4rem calc(var(--rock) + var(--crystals));
+  max-width: 34em;
+  font-size: clamp(1.2rem, 1rem + 0.8vw, 1.5rem);
+}
+
+/* these two must break lines in exactly the same places, so everything that affects
+   the layout of text is set here, for both */
+#story, #prompt {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  font: inherit;
+  line-height: 1.65;
+  letter-spacing: normal;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  tab-size: 4;
+}
+#story { min-height: 1.65em; }
+#written { color: var(--amethyst); position: relative; z-index: 2; cursor: auto; }
+
+#prompt {
+  position: absolute;
+  inset: 0 0 auto 0;
+  z-index: 1;
+  display: block;
+  overflow: hidden;
+  resize: none;
+  background: none;
+  outline: none;                 /* the blinking caret shows the focus */
+  color: transparent;            /* you see #yours, right underneath */
+  caret-color: var(--citrine);
+}
+#prompt::placeholder { color: var(--haze); opacity: 1; }
+::selection { background: #7a45c4; color: var(--lilac); }
+
+/* a new letter is hot, then cools down to amethyst */
+.fresh { animation: cool 1.4s ease-out; }
+@keyframes cool { from { color: #fff; text-shadow: 0 0 0.5em #d9b3ff; } }
+
+#crystals {
+  position: absolute;
+  left: var(--rock);
+  top: 0;
+  width: var(--crystals);
+  height: 1px;                   /* at 0 the browser draws nothing. the crystals stick out below */
+  overflow: visible;
+  clip-path: inset(-100000px -100000px -100000px 0); /* cut off only what's left of the rock's edge */
+  pointer-events: none;
+}
+#crystals g { animation: grow 0.9s cubic-bezier(0.2, 0.8, 0.3, 1); }
+@keyframes grow { from { transform: scale(0); } }
+
+/* ---- bottom bar ---- */
+
+footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  padding-top: 0.75rem;
+  padding-bottom: calc(0.9rem + env(safe-area-inset-bottom));
+  background: var(--stone);
+}
+#message { min-height: 1.5em; margin-bottom: 0.4rem; color: var(--haze); font-size: 0.95rem; overflow-wrap: anywhere; }
+#message.problem { color: var(--citrine); }
+#actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+
+button {
+  min-height: 2.6rem;
+  padding: 0.3rem 1.1rem;
+  border: 1px solid var(--amethyst);
+  background: none;
+  color: var(--lilac);
+  font: inherit;
+  cursor: pointer;
+  /* cut corners, like the end of a crystal */
+  border-radius: 2px 0.9rem 2px 2px;
+}
+button:hover:not(:disabled) { background: var(--vein); }
+button:disabled { opacity: 0.45; cursor: default; }
+button.quiet { border-color: transparent; padding-inline: 0.6rem; color: var(--haze); }
+#write { min-width: 5.5rem; background: var(--amethyst); color: var(--stone); }
+#write:hover:not(:disabled) { background: #dcbfff; }
+#write.stop { background: var(--lilac); border-color: var(--lilac); }
+#reload { min-height: 0; padding: 0; text-decoration: underline; text-underline-offset: 0.2em; font-size: 0.95rem; }
+#reload:hover:not(:disabled) { background: none; color: var(--lilac); }
+:is(button, input):focus-visible { outline: 2px solid var(--citrine); outline-offset: 3px; }
+
+#settings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 1rem 2.5rem;
+  max-width: 62rem;
+  padding-top: 1rem;
+}
+.setting { display: grid; grid-template-columns: 1fr auto; align-content: start; }
+.setting input { grid-column: 1 / -1; width: 100%; min-height: 1.75rem; }
+.setting p { grid-column: 1 / -1; color: var(--haze); font-size: 0.9rem; line-height: 1.35; }
+.setting output { color: var(--amethyst); font-variant-numeric: tabular-nums; }
+
+/* ---- small windows ---- */
+
+@media (max-width: 40rem) {
+  :root { --rock: 0.6rem; }
+  /* the bar needs the full width here, only the story keeps the crystal margin */
+  header, footer { padding-left: 1.25rem; padding-right: 1rem; }
+  #sheet { margin-top: 1.5rem; }
+  #actions { gap: 0.25rem; }
+  button { padding-inline: 0.7rem; font-size: 0.95rem; }
+  button.quiet { padding-inline: 0.4rem; }
+  #write { min-width: 4rem; }
+  #settings { gap: 0.75rem; max-height: 55dvh; overflow-y: auto; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fresh, #crystals g { animation: none; }
+}

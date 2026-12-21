@@ -40,8 +40,8 @@ def next_id(model, ids, temperature, top_k):
     logits, _ = model(idx)  # (1, T, V)
 
     # only the last position guesses something new. the rest happens on the cpu, in float64,
-    # so it works the same on every device
-    scores = logits[0, -1].double().cpu()  # (V,)
+    # so it works the same on every device. cpu() has to come first: apple gpus have no float64
+    scores = logits[0, -1].cpu().double()  # (V,)
     if torch.isnan(scores).any():
         raise ValueError("the model returned nan instead of scores. this checkpoint is probably broken")
     scores[UNK_ID] = float("-inf")  # never write the "unknown character" token
