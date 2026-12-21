@@ -21,7 +21,9 @@ import uvicorn
 from fastapi.testclient import TestClient
 
 from amethyst import generate, radium, server
-from amethyst.radium import EOT, EOT_ID, GPT, UNK_ID, CharTokenizer, Config
+from amethyst.radium import EOT, EOT_ID, GPT, UNK_ID, Config, radium_tokenizer
+
+CharTokenizer, BPETokenizer = radium_tokenizer.CharTokenizer, radium_tokenizer.BPETokenizer
 
 CHARS = list("\n abcdefghijklmnopqrstuvwxyz.")
 VOCAB = len(CHARS) + 2
@@ -92,7 +94,7 @@ def test_loads_a_checkpoint(tmp_path):
 
 
 def test_demo_mode(tmp_path):
-    CharTokenizer(CHARS).save(tmp_path / "tokenizer.json")
+    radium_tokenizer.save(CharTokenizer(CHARS), tmp_path / "tokenizer.json")
     client = make_client(tmp_path)
     status = client.get("/api/status").json()
     assert status["ready"] is True
@@ -115,9 +117,10 @@ def test_no_checkpoint_and_no_tokenizer(tmp_path):
 @pytest.mark.parametrize(
     "changes, expected",
     [
-        ({"tokenizer": {"type": "bpe", "merges": []}}, "bpe"),
+        ({"tokenizer": {"type": "surprise"}}, "surprise"),
         ({"format_version": 2}, "format_version is 2"),
         ({"tokenizer": {"type": "char", "chars": ["a"]}}, "tokenizer has 3 tokens"),
+        ({"tokenizer": {"type": "bpe", "merges": []}}, "tokenizer has 258 tokens"),
         ({"model": {}}, "doesn't fit"),
         ({"config": {"vocab_size": VOCAB, "surprise": 1}}, "doesn't fit"),
         ({"config": None}, "doesn't fit"),
@@ -152,7 +155,7 @@ def test_checkpoint_cannot_run_code(tmp_path):
 
 
 def test_broken_checkpoint_at_startup_falls_back_to_demo(tmp_path):
-    CharTokenizer(CHARS).save(tmp_path / "tokenizer.json")
+    radium_tokenizer.save(CharTokenizer(CHARS), tmp_path / "tokenizer.json")
     (tmp_path / "latest.pt").write_bytes(b"half a file")
     status = make_client(tmp_path).get("/api/status").json()
     assert status["ready"] is True and status["trained"] is False
@@ -168,7 +171,7 @@ def test_nan_loss_still_shows_a_status(tmp_path):
 
 
 def test_reload_finds_a_new_checkpoint(tmp_path):
-    CharTokenizer(CHARS).save(tmp_path / "tokenizer.json")
+    radium_tokenizer.save(CharTokenizer(CHARS), tmp_path / "tokenizer.json")
     client = make_client(tmp_path)
 
     response = client.post("/api/reload")  # nothing there yet
@@ -376,10 +379,57 @@ def test_busy_then_free_after_hanging_up(live):
     assert len(text) == 3
 
 
+# ---- BPE ----
+
+
+def bpe_model(monkeypatch, script):
+    """a LoadedModel with a real BPE tokenizer whose model "writes" the ids in script, in order."""
+    tok = BPETokenizer.train("the cat sat on the mat. " * 5, 275)
+    ids = iter(script(tok))
+    monkeypatch.setattr(generate, "next_id", lambda *args: next(ids))
+    return radium.LoadedModel(model=None, tok=tok, device="cpu", trained=True)
+
+
+def test_bpe_never_sends_half_a_character(monkeypatch):
+    text = "the caf\u00e9 \U0001f60e cat"
+    loaded = bpe_model(monkeypatch, lambda tok: tok.encode(text) + [EOT_ID])
+    steps = list(generate.write(loaded, "hi", 0.8, 5, 100))
+    pieces = [t for kind, t in steps if kind == "text"]
+    assert "".join(pieces) == text and "\U0001f60e" in pieces
+    assert steps[-1] == ("done", "end")
+
+
+def test_bpe_stops_exactly_at_the_length(monkeypatch):
+    loaded = bpe_model(monkeypatch, lambda tok: tok.encode("the cat sat") * 5)
+    steps = list(generate.write(loaded, "", 0.8, 5, 6))
+    assert "".join(t for kind, t in steps if kind == "text") == "the ca"
+    assert steps[-1] == ("done", "length")
+
+
+def test_bpe_checkpoint(tmp_path):
+    tok = BPETokenizer.train("the cat sat on the mat. " * 5, 275)
+    config = Config(vocab_size=tok.vocab_size, ctx=16, d_model=8, n_heads=2, n_layers=1)
+    save_checkpoint(
+        tmp_path / "latest.pt", config=asdict(config), model=GPT(config).state_dict(), tokenizer=tok.spec()
+    )
+    client = make_client(tmp_path)
+    assert client.get("/api/status").json()["vocab_size"] == tok.vocab_size
+    text, events = read_stream(client.post("/api/write", json=body(prompt="caf\u00e9 \U0001f60e", max_chars=5)))
+    assert [e["type"] for e in events] == ["done"]  # BPE can read everything, so no "unknown"
+    assert len(text) <= 5
+
+
 # ---- finding Radium ----
 
 
-@pytest.mark.parametrize("model_py, expected", [(None, "no Radium code"), ("class Block: pass\n", "no GPT class")])
+@pytest.mark.parametrize(
+    "model_py, expected",
+    [
+        (None, "no Radium code"),
+        ("class Block: pass\n", "no GPT class"),
+        ("GPT = Config = None\n", "too old"),
+    ],
+)
 def test_missing_or_old_radium(tmp_path, model_py, expected):
     if model_py is not None:
         (tmp_path / "model.py").write_text(model_py)

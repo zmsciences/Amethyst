@@ -4,6 +4,8 @@ generate.py: the writing loop. text goes in, new text comes out one piece at a t
 shapes: B = batch (always 1 here), T = tokens in the window, V = vocab size
 """
 
+import codecs
+
 import torch
 
 from .radium import EOT, EOT_ID, UNK_ID
@@ -62,6 +64,9 @@ def write(loaded, prompt, temperature, top_k, max_chars):
     next call. in C this would be a struct with `ids` and `written` in it plus a step()
     function. nothing runs between calls, so to stop it you just don't call it again."""
     ids = encode_prompt(loaded.tok, prompt)
+    # one token can be half of a character (an emoji is 4 bytes and can be 4 tokens). this decoder
+    # keeps unfinished bytes to itself and hands the character over once it's complete
+    decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
     written = 0
     while written < max_chars:
         new = next_id(loaded.model, ids, temperature, top_k)
@@ -69,9 +74,9 @@ def write(loaded, prompt, temperature, top_k, max_chars):
             yield "done", "end"  # the model decided the story is over
             return
         ids.append(new)
-        # one id is one character today. a byte-level BPE token can be half a character,
-        # so this line needs a small buffer when that arrives
-        piece = loaded.tok.decode([new])
-        written += len(piece)
-        yield "text", piece
+        # one token can also be a whole word, so cut the last one if it goes past the limit
+        piece = decoder.decode(loaded.tok.token_bytes(new))[: max_chars - written]
+        if piece:
+            written += len(piece)
+            yield "text", piece
     yield "done", "length"

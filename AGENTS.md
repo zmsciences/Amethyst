@@ -25,9 +25,9 @@ a local web page where you type the start of a story and Radium (a tiny GPT writ
 ```python
 {
     "format_version": 1,
-    "config": {"vocab_size": 85, "ctx": 256, "d_model": 256, "n_heads": 8, "n_layers": 6},
+    "config": {"vocab_size": 4096, "ctx": 256, "d_model": 256, "n_heads": 8, "n_layers": 6},
     "model": state_dict,
-    "tokenizer": {"type": "char", "chars": ["\n", " ", ...]},
+    "tokenizer": {"type": "bpe", "merges": [[34, 118], ...]},   # or {"type": "char", "chars": ["\n", ...]}
     "step": 5000,
     "train_loss": 1.23,
     "val_loss": 1.31,
@@ -36,7 +36,7 @@ a local web page where you type the start of a story and Radium (a tiny GPT writ
 ```
 
 - always load with `weights_only=True`. a plain pickle can run any code
-- take every size from the file, never hardcode 85 or 256
+- take every size from the file, never hardcode 4096 or 256
 - unknown `format_version` or tokenizer type: clear error, keep the old model
 - no checkpoint: demo mode with random weights, clearly marked as untrained
 
@@ -49,9 +49,8 @@ a local web page where you type the start of a story and Radium (a tiny GPT writ
 - one generation at a time. a second request gets a "busy" error
 - every input is checked on the server too
 
-## when Radium gets its BPE tokenizer
+## tokenizers
 
-- add the new type in `make_tokenizer` in `amethyst/radium.py`
-- demo mode reads `data/tokenizer.json` as a char tokenizer in `load_demo`. send it through `make_tokenizer` too
-- one byte-level token can end in the middle of a character, so `write` in `amethyst/generate.py` has to hold bytes back until they decode. there's a comment at the spot
+- Radium has two types, "char" (older checkpoints) and "bpe". `make_tokenizer` hands the job to Radium's own `from_spec`, so a new type needs no change here as long as it has encode, token_bytes and vocab_size
+- one BPE token can be a whole word or only part of a character. `write` in `amethyst/generate.py` holds bytes back until they form a full character
 - "max new characters" counts characters, not tokens. top k counts tokens
