@@ -1,0 +1,8 @@
+# python
+__pycache__/
+.venv/
+.pytest_cache/
+
+# model files never belong in this repo
+*.pt
+*.bin
